@@ -43,7 +43,7 @@ test('flujo completo cliente-servidor: sorteo privado, turnos, ragdoll y revanch
     await emit(b, 'ready');
     await wait(100);
     assert.equal(a.latest.phase, 'choosing');
-    assert.deepEqual(a.latest.draft.pools, ['bc', 'dnd', 'jjk']);
+    assert.deepEqual(a.latest.draft.pools, ['bc', 'dnd', 'jjk', 'kono']);
     assert.equal((await emit(a, 'setDraft', { pools: ['nada'], gameMode: 'guess' })).error, 'POOLS_INVALIDOS');
     assert.equal((await emit(a, 'setDraft', { pools: ['dnd'], gameMode: 'guess' })).ok, true);
     assert.equal((await emit(a, 'acceptDraft')).ok, true);

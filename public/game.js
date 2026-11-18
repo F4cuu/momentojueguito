@@ -20,7 +20,7 @@
     NO_PUEDES_RESPONDER: 'Ahora no podés responder eso.',
     ES_TU_PERSONAJE: 'Ese es tu personaje: no lo podés descartar.',
   };
-  const POOL_NAMES = { bc: 'Black Clover', dnd: 'Torre (D&D)', jjk: 'Jujutsu Kaisen' };
+  const POOL_NAMES = { bc: 'Black Clover', dnd: 'Torre (D&D)', jjk: 'Jujutsu Kaisen', kono: 'Konosuba' };
   const GM_NAMES = { guess: 'Adivinar personaje', group: 'Grupo social' };
   const GM_DESC = {
     guess: 'Cada uno tiene un personaje secreto. Gana quien adivine el del otro. Vidas infinitas: fallar solo pasa el turno.',
@@ -156,11 +156,13 @@
     const yes = new Set(opp && isGroup() ? opp.confirmed : []);
     const no = new Set(opp && !isGroup() ? opp.discarded || [] : []);
     const rejected = new Set(opp && isGroup() ? opp.rejected : []);
+    const part = new Set(opp && isGroup() ? opp.partial || [] : []);
     document.querySelectorAll('.gcard').forEach(el => {
       el.classList.toggle('away', away.has(el.dataset.id));
       el.classList.toggle('struck', struck.has(el.dataset.id) || rejected.has(el.dataset.id));
       el.classList.toggle('gyes', yes.has(el.dataset.id));
       el.classList.toggle('gno', no.has(el.dataset.id));
+      el.classList.toggle('gpart', part.has(el.dataset.id));
     });
   }
   const canGuess = () => !!state && state.phase === 'playing' && state.turn === state.me && state.awaiting === 'ask' && !guessPending;
@@ -185,8 +187,10 @@
       [0, 1].forEach(i => {
         const p = state.players[i];
         const yes = p.confirmed.filter(id => charMap[id]);
-        $('strikes' + i).innerHTML = yes.map(id => thumb(id, 'ok')).join('');
-        $('stt' + i).textContent = yes.length ? 'En el grupo (' + yes.length + ')' : 'Grupo vacío';
+        const half = (p.partial || []).filter(id => charMap[id]);
+        $('strikes' + i).innerHTML = yes.map(id => thumb(id, 'ok')).join('') +
+          (half.length ? '<div class="sk-sep">Parcialmente (' + half.length + ')</div>' + half.map(id => thumb(id, 'pa')).join('') : '');
+        $('stt' + i).textContent = yes.length || half.length ? 'En el grupo (' + yes.length + ')' : 'Grupo vacío';
       });
       return;
     }
@@ -320,11 +324,11 @@
   };
   $('verdictBtns').addEventListener('click', e => {
     const b = e.target.closest('button[data-v]');
-    if (b) Net.send('verdict', { valid: b.dataset.v === '1' }, r => r.error && toast(errText(r.error)));
+    if (b) Net.send('verdict', { valid: b.dataset.v === 'p' ? 'partial' : b.dataset.v === '1' }, r => r.error && toast(errText(r.error)));
   });
   $('phraseBtns').addEventListener('click', e => {
     const b = e.target.closest('button[data-c]');
-    if (b) Net.send('judgePhrase', { correct: b.dataset.c === '1' }, r => r.error && toast(errText(r.error)));
+    if (b) Net.send('judgePhrase', { correct: b.dataset.c === 'p' ? 'partial' : b.dataset.c === '1' }, r => r.error && toast(errText(r.error)));
   });
   $('setupForm').onsubmit = e => {
     e.preventDefault();
@@ -541,10 +545,10 @@
         return '<div class="msg sys gift"><small>' + who + (m.kind === 'gift' ? ' regala para su grupo' : ' regala: NO es su personaje') + '</small>' +
           (c ? '<img src="' + esc(c.file) + '" alt=""> ' + esc(c.name) : '?') + '</div>';
       }
-      if (m.kind === 'verdict') return '<div class="msg ans ' + (m.text === 'Válido' ? 'si' : 'no') + '">' + who + ': ' + esc(m.text) + '</div>';
+      if (m.kind === 'verdict') return '<div class="msg ans ' + (m.text === 'Válido' ? 'si' : m.text === 'Parcialmente' ? 'pa' : 'no') + '">' + who + ': ' + esc(m.text) + '</div>';
       if (m.kind === 'phraseGuess') return '<div class="msg' + (m.from === s.me ? ' mine' : '') + '"><small>' + who + ' arriesga la frase</small>“' + esc(m.text) + '”</div>';
-      if (m.kind === 'phraseVerdict') return '<div class="msg ans ' + (m.text === 'Incorrecto' ? 'no' : 'si') + '">' + who + ': ' + esc(m.text) + '</div>';
-      const cls = m.text === 'Sí' ? 'si' : m.text === 'No' ? 'no' : 'ns';
+      if (m.kind === 'phraseVerdict') return '<div class="msg ans ' + (m.text === 'Incorrecto' ? 'no' : m.text === 'Parcialmente' ? 'pa' : 'si') + '">' + who + ': ' + esc(m.text) + '</div>';
+      const cls = m.text === 'Sí' ? 'si' : m.text === 'No' ? 'no' : m.text === 'Parcialmente' ? 'pa' : 'ns';
       return '<div class="msg ans ' + cls + '">' + who + ': ' + esc(m.text) + '</div>';
     }).join('');
     log.scrollTop = log.scrollHeight;
@@ -642,13 +646,13 @@
   Net.on('zoneDrop', d => { Ragdoll.remoteZone(d); updateZoneUI(); });
   Net.on('zoneCancel', d => { Ragdoll.eject(d.id, state ? state.me : 0); updateZoneUI(); });
   // Grupo social: el rival decidió sobre el personaje propuesto.
-  Net.on('proposalResult', ({ by, characterId, valid }) => {
+  Net.on('proposalResult', ({ by, characterId, valid, partial }) => {
     const mine = state && by === state.me;
-    if (valid) { Ragdoll.sendHome(characterId); Sfx.good(); } else { Ragdoll.reject(characterId, 1 - by); Sfx.bad(); }
+    if (valid || partial) { Ragdoll.sendHome(characterId); Sfx.good(); } else { Ragdoll.reject(characterId, 1 - by); Sfx.bad(); }
     if (mine) {
       zoneLocal = null;
       guessPending = false;
-      if (!valid) { struck.add(characterId); updateAway(); } // tachado solo en mi galería
+      if (!valid && !partial) { struck.add(characterId); updateAway(); } // tachado solo en mi galería
     }
     updateZoneUI();
   });

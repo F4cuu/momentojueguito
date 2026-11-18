@@ -9,6 +9,7 @@ Juego web de 2 jugadores tipo "Quién es Quién" con los personajes de la carpet
 4. **Clic izquierdo** en la galería: tacha/destacha un personaje (es privado).
 5. **Clic derecho mantenido**: agarra una imagen y la arrastra (el rival la ve moverse en vivo).
 6. Para adivinar: soltá la imagen en el cuadrado **?** (solo en tu turno) y confirmá con **"Mmm, para mí sí"**. Con **"Permitime dudar..."** cancelás y la imagen sale despedida al centro.
+6b. Las respuestas posibles son Sí, No, Parcialmente y No sé. En Grupo social también se puede calificar un personaje o una frase como "Parcialmente".
 7. Vidas infinitas: si fallás, solo pasa el turno. Si acertás, ganás la ronda. Al final se pregunta si juegan otra ronda.
 8. Las notas de cada jugador las ve y las puede editar el rival.
 

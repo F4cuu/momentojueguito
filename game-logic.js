@@ -2,7 +2,7 @@
 // Reglas puras del juego. Sin sockets ni IO: el servidor las usa y los tests las ejercitan.
 const crypto = require('crypto');
 
-const ANSWERS = ['Sí', 'No', 'No sé'];
+const ANSWERS = ['Sí', 'No', 'Parcialmente', 'No sé'];
 const MAX_QUESTION = 200;
 const MAX_NAME = 20;
 const MAX_PHRASE = 80;
@@ -46,7 +46,7 @@ function addPlayer(room, id, name) {
   const token = crypto.randomBytes(12).toString('hex');
   room.players.push({
     id, token, name: clean, ready: false, character: null, connected: true,
-    phrase: null, confirmed: [], rejected: [], discarded: [],
+    phrase: null, confirmed: [], partial: [], rejected: [], discarded: [],
   });
   return { index: room.players.length - 1, token };
 }
@@ -133,6 +133,7 @@ function startRound(room, characterIds, rng = Math.random) {
     p.character = null;
     p.phrase = null;
     p.confirmed = [];
+    p.partial = [];
     p.rejected = [];
     p.discarded = [];
   });
@@ -236,7 +237,7 @@ function propose(room, id, characterId) {
   requireMyAsk(room, i);
   if (!room.pool.includes(characterId)) fail('PERSONAJE_INVALIDO');
   const owner = room.players[1 - i];
-  if (owner.confirmed.includes(characterId) || owner.rejected.includes(characterId)) fail('YA_PROPUESTO');
+  if (owner.confirmed.includes(characterId) || owner.partial.includes(characterId) || owner.rejected.includes(characterId)) fail('YA_PROPUESTO');
   room.pending = { kind: 'propose', from: i, characterId };
   room.awaiting = 'verdict';
   const msg = { from: i, kind: 'propose', characterId };
@@ -244,17 +245,20 @@ function propose(room, id, characterId) {
   return msg;
 }
 
+// valid: true (es del grupo) | false (no es) | 'partial' (parcialmente: cumple en parte la frase)
 function verdict(room, id, valid) {
   requirePlaying(room);
   requireMode(room, 'group');
   const i = indexOf(room, id);
   if (room.awaiting !== 'verdict' || !room.pending || room.pending.from === i) fail('NO_PUEDES_RESPONDER');
   const { from, characterId } = room.pending;
-  const ok = !!valid;
-  (ok ? room.players[i].confirmed : room.players[i].rejected).push(characterId);
-  room.chat.push({ from: i, kind: 'verdict', characterId, text: ok ? 'Válido' : 'No válido' });
+  const partial = valid === 'partial';
+  const ok = !partial && !!valid;
+  const p = room.players[i];
+  (partial ? p.partial : ok ? p.confirmed : p.rejected).push(characterId);
+  room.chat.push({ from: i, kind: 'verdict', characterId, text: partial ? 'Parcialmente' : ok ? 'Válido' : 'No válido' });
   passTurn(room);
-  return { by: from, characterId, valid: ok };
+  return { by: from, characterId, valid: ok, partial };
 }
 
 // Grupo social: arriesgo la frase del rival; el rival decide si es correcta.
@@ -272,14 +276,16 @@ function guessPhrase(room, id, text) {
   return msg;
 }
 
+// correct: true | false | 'partial' (va bien encaminado: no gana, pasa el turno)
 function judgePhrase(room, id, correct) {
   requirePlaying(room);
   requireMode(room, 'group');
   const i = indexOf(room, id);
   if (room.awaiting !== 'phraseVerdict' || !room.pending || room.pending.from === i) fail('NO_PUEDES_RESPONDER');
   const from = room.pending.from;
-  const ok = !!correct;
-  room.chat.push({ from: i, kind: 'phraseVerdict', text: ok ? '¡Correcto!' : 'Incorrecto' });
+  const partial = correct === 'partial';
+  const ok = !partial && !!correct;
+  room.chat.push({ from: i, kind: 'phraseVerdict', text: partial ? 'Parcialmente' : ok ? '¡Correcto!' : 'Incorrecto' });
   if (ok) {
     room.phase = 'roundOver';
     room.winner = from;
@@ -289,7 +295,7 @@ function judgePhrase(room, id, correct) {
     return { correct: true, roundOver: true, winner: from };
   }
   passTurn(room);
-  return { correct: false, roundOver: false };
+  return { correct: false, roundOver: false, partial };
 }
 
 // Regalo: en cualquier momento (sea o no tu turno) arrastrás un personaje a tu propio recuadro.
@@ -302,7 +308,7 @@ function gift(room, id, characterId) {
   let msg;
   if (room.gameMode === 'group') {
     const pend = room.pending;
-    if (p.confirmed.includes(characterId) || p.rejected.includes(characterId) ||
+    if (p.confirmed.includes(characterId) || p.partial.includes(characterId) || p.rejected.includes(characterId) ||
       (pend && pend.kind === 'propose' && pend.characterId === characterId)) fail('YA_PROPUESTO');
     p.confirmed.push(characterId);
     msg = { from: i, kind: 'gift', characterId };
@@ -389,7 +395,7 @@ function viewFor(room, id) {
     rematch: room.rematch.slice(),
     players: room.players.map(p => ({
       name: p.name, ready: p.ready, connected: p.connected,
-      hasPhrase: !!p.phrase, confirmed: p.confirmed.slice(), rejected: p.rejected.slice(), discarded: p.discarded.slice(),
+      hasPhrase: !!p.phrase, confirmed: p.confirmed.slice(), partial: p.partial.slice(), rejected: p.rejected.slice(), discarded: p.discarded.slice(),
     })),
     myCharacter: hidden ? null : room.players[me].character,
     myPhrase: hidden ? null : room.players[me].phrase,

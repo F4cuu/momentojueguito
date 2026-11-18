@@ -120,7 +120,7 @@ test('grupo social: proponer personaje, el rival lo valida o lo rechaza y pasa e
   assert.throws(() => G.ask(room, me, 'hola'), /ESPERANDO_RESPUESTA/);
   assert.throws(() => G.verdict(room, me, true), /NO_PUEDES_RESPONDER/);
   const r = G.verdict(room, rival, true);
-  assert.deepEqual(r, { by: t, characterId: 'x', valid: true });
+  assert.deepEqual(r, { by: t, characterId: 'x', valid: true, partial: false });
   assert.deepEqual(room.players[1 - t].confirmed, ['x']);
   assert.equal(room.turn, 1 - t);
   assert.equal(room.awaiting, 'ask');
@@ -376,4 +376,34 @@ test('regalo en adivinar personaje: descarta "no es mi personaje", nunca el prop
   assert.throws(() => G.gift(room, other, notMine), /YA_PROPUESTO/);
   assert.deepEqual(G.viewFor(room, idAt(room, t)).players[1 - t].discarded, [notMine]);
   assert.throws(() => G.gift(room, other, 'zzz'), /PERSONAJE_INVALIDO/);
+});
+
+test('parcialmente: respuesta a preguntas, veredicto de personaje y de frase', () => {
+  const room = groupPlaying();
+  G.setPhrase(room, 'a', 'pelo negro');
+  G.setPhrase(room, 'b', 'murieron');
+  const t = room.turn, me = idAt(room, t), rival = idAt(room, 1 - t);
+  G.ask(room, me, '¿Murió alguna vez?');
+  assert.equal(G.answer(room, rival, 'Parcialmente').text, 'Parcialmente');
+  assert.equal(room.turn, 1 - t);
+  G.skip(room, rival);
+  // veredicto parcial: queda en la lista "partial" del dueño del grupo y pasa el turno
+  G.propose(room, me, 'x');
+  const r = G.verdict(room, rival, 'partial');
+  assert.deepEqual(r, { by: t, characterId: 'x', valid: false, partial: true });
+  assert.deepEqual(room.players[1 - t].partial, ['x']);
+  assert.deepEqual(room.players[1 - t].confirmed, []);
+  assert.equal(room.chat.at(-1).text, 'Parcialmente');
+  assert.deepEqual(G.viewFor(room, me).players[1 - t].partial, ['x']);
+  assert.equal(room.turn, 1 - t);
+  G.skip(room, rival);
+  assert.throws(() => G.propose(room, me, 'x'), /YA_PROPUESTO/);
+  assert.throws(() => G.gift(room, rival, 'x'), /YA_PROPUESTO/);
+  // frase parcialmente correcta: no gana, pasa el turno
+  G.guessPhrase(room, me, 'están muertos de algo');
+  const j = G.judgePhrase(room, rival, 'partial');
+  assert.deepEqual(j, { correct: false, roundOver: false, partial: true });
+  assert.equal(room.phase, 'playing');
+  assert.equal(room.turn, 1 - t);
+  assert.equal(room.chat.at(-1).text, 'Parcialmente');
 });

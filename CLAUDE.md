@@ -35,7 +35,7 @@
 
 ## Proyecto
 
-Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clover, la campaña D&D ("Torre D&D") y Jujutsu Kaisen. Dos modos: Adivinar personaje y Grupo social. Se juega en PC con mouse, por link con código de sala.
+Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clover, la campaña D&D ("Torre D&D"), Jujutsu Kaisen y Konosuba. Dos modos: Adivinar personaje y Grupo social. Se juega en PC con mouse, por link con código de sala.
 
 ### Stack
 - Node.js ≥ 18, sin framework. Única dependencia: `ws` (^8.17).
@@ -59,9 +59,10 @@ Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clove
   - Bloc de notas (en `index.html` + `game.js`): privado, asoma por el borde del jugador (J1 izquierda, J2 derecha), se guarda en `localStorage` con clave `notas:<sala>:<jugador>`.
   - `ragdoll.js`, `physics.js` — arrastre de cartas con física de cuerpo rígido. `reject()`: adivinanza/propuesta fallida, el recuadro la rechaza (`onReject`, sacudón rojo) y sale disparada en modo `fall` hasta el piso. `celebrate()`: acierto, la foto se estrella (`slam`) y queda incrustada (`onImpact`: sacudón, flash, onda y grietas SVG que se borran en la ronda nueva).
   - `sfx.js` — sonidos.
-  - `characters.json` — `{ id, name, file, pool }` con `pool` = `bc` | `dnd` | `jjk`. Cada `pool` nuevo aparece solo como opción tildable (el server arma `POOLS` desde este archivo; agregar su nombre en `POOL_NAMES` de `game.js`).
+  - `characters.json` — `{ id, name, file, pool }` con `pool` = `bc` | `dnd` | `jjk` | `kono`. Cada `pool` nuevo aparece solo como opción tildable (el server arma `POOLS` desde este archivo; agregar su nombre en `POOL_NAMES` de `game.js`).
   - `personajes/` — imágenes livianas `.webp` que usa el juego.
-- `PERSONAJES/` — imágenes originales (BLACK CLOVER, DND, JUJUTSU KAISEN). No las sirve el juego. Las `.webp` se generan con máx. 360 px, id `<pool>-<slug>`, `name` = nombre del archivo.
+- Carpeta del proyecto en la PC: `C:\Users\The Boys\Desktop\Proyectos\Proyecto adivinar` (antes estaba en el Escritorio).
+- `PERSONAJES/` — imágenes originales (BLACK CLOVER, DND, JUJUTSU KAISEN, Konosuba). No las sirve el juego. Las `.webp` se generan con máx. 360 px, id `<pool>-<slug>` (Black Clover sin prefijo, Konosuba con `kono-`), `name` = nombre del archivo.
 - `tests/` — `game-logic.test.js`, `physics.test.js`, `server.test.js`.
 - `docs/superpowers/` — spec y plan originales (2026-11-03). **Desactualizados**: hablan de personajes distintos garantizados, notas compartidas y solo Black Clover.
 
@@ -78,15 +79,17 @@ Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clove
 - **Adivinar personaje**: cada jugador sortea por separado (**puede tocar el mismo personaje**, intencional). **Sin vidas** (infinitas): adivinar solo en tu turno y antes de preguntar; acierto gana la ronda, error solo pasa el turno.
 - **Grupo social**: en `setup` cada uno escribe su frase secreta (≤ 80). En tu turno: preguntar, `propose` (arrastrar personaje al "?" del rival → `awaiting = 'verdict'` → el rival hace `verdict`; queda en `confirmed`/`rejected` del dueño del grupo y pasa el turno) o `guessPhrase` (→ `phraseVerdict` → el rival hace `judgePhrase`; correcta gana la ronda, si no pasa el turno). Sin vidas.
 - **Regalos** (`gift`, en `playing`, sea o no tu turno, no pasa el turno): arrastrar un personaje a tu propio recuadro. En grupo social lo suma a tu `confirmed`. En adivinar personaje lo suma a tu `discarded` ("no es mi personaje"; el propio da `ES_TU_PERSONAJE`). El rival lo ve marcado en su galería.
+- Grupo social, "Parcialmente": `verdict(valid: 'partial')` guarda el personaje en `partial` del dueño del grupo (tabla lateral "Parcialmente", ≈ ámbar en la galería del que propuso); `judgePhrase(correct: 'partial')` no gana, solo pasa el turno. En ambos casos pasa el turno.
 - Grupo social: un personaje rechazado se tacha **solo en la galería de quien lo propuso** (no se muestra en las tablas laterales).
 - **Cambio en plena partida** (`setup`/`playing`/`roundOver`): `proposeChange` guarda `room.change`; el rival `answerChange(yes)`. Aceptar arranca ronda nueva con la nueva config y conserva el marcador; `yes:false` rechaza (o cancela si lo manda quien propuso).
-- Pregunta ≤ 200 caracteres; respuestas `Sí` | `No` | `No sé`; nombre ≤ 20. Responder pasa el turno. `skip` (Ceder turno) solo antes de preguntar.
+- Pregunta ≤ 200 caracteres; respuestas `Sí` | `No` | `Parcialmente` | `No sé`; nombre ≤ 20. Responder pasa el turno. `skip` (Ceder turno) solo antes de preguntar.
 - La ronda siguiente la empieza el perdedor (`nextStarter`). Revancha: si alguno vota "no" → `ended`.
 - `viewFor` nunca expone el personaje ni la frase del rival hasta `roundOver`/`ended`. Mantener esa garantía en cualquier cambio.
 - Errores como códigos en mayúsculas (`NO_ES_TU_TURNO`, `SALA_LLENA`, etc.) lanzados con `fail()`.
 
 ### Estilo visual
-- Tema "fiesta arcana": noche violeta + oro + neón magenta/cian. Fuentes: Bungee (logo), Lilita One (títulos), Cinzel de respaldo. Fondo con luces animadas (`body::before`) y estrellas/piso reticulado (`body::after`). Paneles con borde degradé (`.panel::before`).
+- **Pixel art** (capa final de `style.css`, sección "PIXEL ART"): `border-radius: 0` global, contornos de 4 px (`--px`), sombras duras escalonadas, botones con muesca (`clip-path`) que se hunden al apretar, animaciones con `steps()`. Fuentes: Press Start 2P (títulos/logo) y Pixelify Sans (texto). Fondo: cielo en bandas, estrellas de 1 píxel (`body::before`, box-shadow) y luna + ciudad pixeladas en SVG (`body::after`).
+- Debajo quedó la capa anterior "fiesta arcana" (neón + oro); la capa pixel la pisa.
 
 ### Convenciones
 - Todo el código, comentarios, textos de UI y mensajes en español.

@@ -42,6 +42,12 @@
   "pool": "bc"
  },
  {
+  "id": "dante",
+  "name": "Dante",
+  "file": "personajes/dante.webp",
+  "pool": "bc"
+ },
+ {
   "id": "domina",
   "name": "Domina",
   "file": "personajes/domina.webp",
@@ -246,6 +252,12 @@
   "pool": "bc"
  },
  {
+  "id": "liebe",
+  "name": "Liebe",
+  "file": "personajes/liebe.webp",
+  "pool": "bc"
+ },
+ {
   "id": "loropechika",
   "name": "Loropechika",
   "file": "personajes/loropechika.webp",
@@ -306,9 +318,21 @@
   "pool": "bc"
  },
  {
+  "id": "megicula",
+  "name": "Megicula",
+  "file": "personajes/megicula.webp",
+  "pool": "bc"
+ },
+ {
   "id": "mimossa-vermillion",
   "name": "Mimossa Vermillion",
   "file": "personajes/mimossa-vermillion.webp",
+  "pool": "bc"
+ },
+ {
+  "id": "nachito",
+  "name": "Nachito",
+  "file": "personajes/nachito.webp",
   "pool": "bc"
  },
  {
@@ -513,6 +537,12 @@
   "id": "zara",
   "name": "Zara",
   "file": "personajes/zara.webp",
+  "pool": "bc"
+ },
+ {
+  "id": "zenon",
+  "name": "Zenon",
+  "file": "personajes/zenon.webp",
   "pool": "bc"
  },
  {
@@ -1420,5 +1450,53 @@
   "name": "Yuta Okkotsu",
   "file": "personajes/jjk-yuta-okkotsu.webp",
   "pool": "jjk"
+ },
+ {
+  "id": "kono-aqua",
+  "name": "Aqua",
+  "file": "personajes/kono-aqua.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-darkness",
+  "name": "Darkness",
+  "file": "personajes/kono-darkness.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-kazuma",
+  "name": "Kazuma",
+  "file": "personajes/kono-kazuma.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-megumin",
+  "name": "Megumin",
+  "file": "personajes/kono-megumin.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-mitsurugi",
+  "name": "Mitsurugi",
+  "file": "personajes/kono-mitsurugi.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-vanir",
+  "name": "Vanir",
+  "file": "personajes/kono-vanir.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-wiz",
+  "name": "Wiz",
+  "file": "personajes/kono-wiz.webp",
+  "pool": "kono"
+ },
+ {
+  "id": "kono-yunyun",
+  "name": "Yunyun",
+  "file": "personajes/kono-yunyun.webp",
+  "pool": "kono"
  }
 ]
