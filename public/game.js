@@ -19,12 +19,15 @@
     SIN_PROPUESTA: 'Ya no hay ninguna propuesta pendiente.',
     NO_PUEDES_RESPONDER: 'Ahora no podés responder eso.',
     ES_TU_PERSONAJE: 'Ese es tu personaje: no lo podés descartar.',
+    YA_ADIVINASTE: 'Ya adivinaste tu personaje.',
+    PERSONAJE_INVALIDO: 'Ese personaje no está en esta partida.',
   };
   const POOL_NAMES = { bc: 'Black Clover', dnd: 'Torre (D&D)', jjk: 'Jujutsu Kaisen', kono: 'Konosuba' };
-  const GM_NAMES = { guess: 'Adivinar personaje', group: 'Grupo social' };
+  const GM_NAMES = { guess: 'Adivinar personaje', group: 'Grupo social', whoami: '¿Quién soy?' };
   const GM_DESC = {
     guess: 'Cada uno tiene un personaje secreto. Gana quien adivine el del otro. Vidas infinitas: fallar solo pasa el turno.',
     group: 'Cada uno inventa una frase secreta (ej: “pelo negro”). Proponé personajes al “?” del rival: él decide si entran en su grupo. Gana quien adivine la frase del otro.',
+    whoami: 'Ves la carta en la cabeza de tu rival, pero no la tuya. Discutan y, en tu turno, mostrá una carta: “¿Soy...?”. El rival dice SÍ o NO. Gana quien adivine el suyo con menos intentos.',
   };
   const poolName = k => POOL_NAMES[k] || k;
   const cfgText = c => c ? GM_NAMES[c.gameMode] + ' · ' + c.pools.map(poolName).join(' + ') : '';
@@ -147,6 +150,7 @@
     return '<svg class="crack" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + d + '"/></svg>';
   }
   const isGroup = () => !!state && state.gameMode === 'group';
+  const isWho = () => !!state && state.gameMode === 'whoami';
   function updateAway() {
     const away = new Set(Ragdoll.ids());
     // grupo social: marco lo que ya sé del grupo del rival
@@ -178,10 +182,20 @@
     renderStrikes();
   });
 
-  const sendStrikes = () => Net.send('strikes', { ids: [...struck] });
+  const sendStrikes = () => { if (!isWho()) Net.send('strikes', { ids: [...struck] }); };
   const thumb = (id, cls) => '<div class="sk ' + cls + '" title="' + esc(charMap[id].name) + '"><img src="' + esc(charMap[id].file) + '" alt=""></div>';
   function renderStrikes() {
     if (!state) return;
+    if (isWho()) {
+      // ¿Quién soy?: debajo de cada uno, sus intentos y si ya adivinó
+      [0, 1].forEach(i => {
+        const p = state.players[i];
+        const c = p.guessedAs && charMap[p.guessedAs];
+        $('stt' + i).textContent = 'Intentos: ' + (p.attempts || 0);
+        $('strikes' + i).innerHTML = c ? '<div class="sk-sep">✔ Adivinó: ' + esc(c.name) + '</div>' : '';
+      });
+      return;
+    }
     if (isGroup()) {
       // tabla del grupo de cada jugador: los validados (y abajo los rechazados)
       [0, 1].forEach(i => {
@@ -211,7 +225,7 @@
   }
 
   function startGrab(e, id) {
-    if (!state || state.phase !== 'playing' || zoneLocal) return;
+    if (!state || state.phase !== 'playing' || zoneLocal || isWho()) return;
     if (Ragdoll.has(id) && !Ragdoll.isFree(id)) return;
     e.preventDefault();
     Sfx.grab();
@@ -311,6 +325,13 @@
   };
   $('btnPhrase').onclick = () => { phraseMode = true; render(); $('phraseGuessInput').focus(); };
   $('btnPhraseBack').onclick = () => { phraseMode = false; render(); };
+  // ¿Quién soy?: chat libre para discutir
+  $('sayForm').onsubmit = e => {
+    e.preventDefault();
+    const text = $('sayInput').value.trim();
+    if (!text) return;
+    Net.send('say', { text }, r => { if (r.error) toast(errText(r.error)); else $('sayInput').value = ''; });
+  };
   $('phraseForm').onsubmit = e => {
     e.preventDefault();
     const text = $('phraseGuessInput').value.trim();
@@ -374,7 +395,7 @@
       '<span>' + esc(poolName(k)) + ' <small>(' + count(k) + ')</small></span></label>').join('') + '</div>' +
       '<div class="cfg-group"><h3>Modo de juego</h3>' + Object.keys(GM_NAMES).map(m =>
       '<label class="chk gm"><input type="radio" name="' + name + '" data-gm="' + m + '"' + (cfg.gameMode === m ? ' checked' : '') + '>' +
-      '<span><b>' + GM_NAMES[m] + '</b><small>' + GM_DESC[m] + '</small></span></label>').join('') + '</div>';
+      '<span>' + (m === 'whoami' ? '<img class="gm-ico" src="img/silueta.png" alt="">' : '') + '<b>' + GM_NAMES[m] + '</b><small>' + GM_DESC[m] + '</small></span></label>').join('') + '</div>';
   }
   function readCfg(box) {
     const pools = [...box.querySelectorAll('input[data-pool]:checked')].map(i => i.dataset.pool);
@@ -446,6 +467,12 @@
 
   function turnText(s) {
     const opp = s.players[1 - s.me].name;
+    if (s.gameMode === 'whoami') {
+      const pc = s.pending && charMap[s.pending.characterId];
+      if (s.awaiting === 'whoVerdict') return s.turn === s.me ? 'Le mostraste una carta a ' + opp + '… ¿qué te dirá?' : opp + ' pregunta: ¿Soy ' + (pc ? pc.name : '?') + '? ¡Respondé!';
+      if (s.turn === s.me) return 'Tu turno: discutan y, cuando estés seguro, “¿Soy...?”';
+      return 'Turno de ' + opp + ': está adivinando su personaje' + (s.players[s.me].guessedAs ? '' : ' (después te toca)');
+    }
     if (s.gameMode === 'group') {
       const pc = s.pending && s.pending.characterId && charMap[s.pending.characterId];
       if (s.awaiting === 'verdict') return s.turn === s.me ? 'Esperando que ' + opp + ' decida si ' + (pc ? pc.name : 'el personaje') + ' es de su grupo…' : opp + ' propone a ' + (pc ? pc.name : '?') + ': ¿es de tu grupo?';
@@ -463,6 +490,19 @@
     const mine = i === s.me;
     $('pname' + i).textContent = p.name + (mine ? ' (vos)' : '');
     const box = $('box' + i);
+    if (s.gameMode === 'whoami') {
+      // la mía: dorso (huevo) hasta adivinarla · la del rival: a la vista
+      const id = mine ? s.myCharacter : s.opponentCharacter;
+      const c = id && charMap[id];
+      const key = (mine ? 'w:' : 'wo:') + (id || 'dorso');
+      if (box.dataset.key !== key) {
+        box.dataset.key = key;
+        box.className = 'box ' + (mine ? 'mine' : 'whoopp') + (c ? '' : ' dorso');
+        box.innerHTML = '<img src="' + esc(c ? c.file : 'img/dorso.png') + '" alt="">';
+      }
+      $('boxname' + i).textContent = mine ? (c ? 'Eras: ' + c.name : 'Tu carta (no la ves)') : (c ? c.name : '?');
+      return;
+    }
     if (s.gameMode === 'group') {
       const key = mine ? 'p:' + (s.myPhrase || '') : 'tg';
       if (box.dataset.key !== key) {
@@ -496,8 +536,14 @@
     $('turnInfo').textContent = playing ? turnText(s) : '';
     $('turnInfo').classList.toggle('mine', myTurn || (playing && !myTurn && (s.awaiting === 'verdict' || s.awaiting === 'phraseVerdict')));
     const group = s.gameMode === 'group';
+    const who = s.gameMode === 'whoami';
+    $('screenGame').classList.toggle('whoami', who);
+    document.querySelector('#chatPanel .chathead h2').textContent = who ? 'Discusión' : 'Preguntas';
+    $('whoStage').classList.toggle('hidden', !who);
+    $('sayForm').classList.toggle('hidden', !(who && playing));
+    if (who && playing && !myTurn && s.awaiting === 'whoVerdict') $('turnInfo').classList.add('mine');
     if (!(myTurn && s.awaiting === 'ask' && group)) phraseMode = false;
-    $('askForm').classList.toggle('hidden', !(myTurn && s.awaiting === 'ask') || phraseMode);
+    $('askForm').classList.toggle('hidden', who || !(myTurn && s.awaiting === 'ask') || phraseMode);
     $('btnPhrase').classList.toggle('hidden', !group);
     $('phraseForm').classList.toggle('hidden', !phraseMode);
     $('answerBtns').classList.toggle('hidden', !(playing && !myTurn && s.awaiting === 'answer'));
@@ -506,6 +552,7 @@
     $('cfgInfo').textContent = cfgText(s);
     $('galhint').textContent = 'Clic izquierdo: tachar · Clic derecho (mantener): arrastrar · Al “?” del rival: ' + (group ? 'proponer' : 'adivinar') +
       ' · A tu recuadro: regalar ' + (group ? '(lo sumás a tu grupo)' : '(“no es mi personaje”)');
+    if (who) Who.render(s); else Who.close();
     $('btnChange').disabled = !!s.change || s.phase === 'ended';
 
     // grupo social: escribir la frase secreta
@@ -534,6 +581,13 @@
     log.innerHTML = s.chat.map(m => {
       const who = esc(s.players[m.from].name);
       if (m.kind === 'question') return '<div class="msg' + (m.from === s.me ? ' mine' : '') + '"><small>' + who + '</small>' + esc(m.text) + '</div>';
+      if (m.kind === 'say') return '<div class="msg' + (m.from === s.me ? ' mine' : '') + '"><small>' + who + '</small>' + esc(m.text) + '</div>';
+      if (m.kind === 'whoGuess') {
+        const c = charMap[m.characterId];
+        return '<div class="msg sys' + (m.from === s.me ? ' mine' : '') + '"><small>' + who + ' pregunta: ¿Soy...?</small>' +
+          (c ? '<img src="' + esc(c.file) + '" alt=""> ' + esc(c.name) : '?') + '</div>';
+      }
+      if (m.kind === 'whoVerdict') return '<div class="msg ans ' + (m.text === 'Sí' ? 'si' : 'no') + '">' + who + ': ' + (m.text === 'Sí' ? '👍 ¡Sí!' : '☝️ No') + '</div>';
       if (m.kind === 'skip') return '<div class="msg ans ns">' + who + ' ' + esc(m.text) + '</div>';
       if (m.kind === 'propose') {
         const c = charMap[m.characterId];
@@ -571,9 +625,16 @@
     }
     const opp = s.players[1 - s.me];
     const won = s.winner === s.me;
-    $('overTitle').textContent = s.phase === 'ended' ? 'Partida terminada' : (won ? '¡Ganaste la ronda!' : 'Perdiste la ronda');
+    const tie = s.gameMode === 'whoami' && s.winner == null;
+    $('overTitle').textContent = s.phase === 'ended' ? 'Partida terminada' : tie ? '¡Empate!' : (won ? '¡Ganaste la ronda!' : 'Perdiste la ronda');
     const group = s.gameMode === 'group';
-    $('overSub').textContent = group
+    const myA = s.players[s.me].attempts || 0, opA = opp.attempts || 0;
+    const t = n => n + ' intento' + (n === 1 ? '' : 's');
+    $('overSub').textContent = s.gameMode === 'whoami'
+      ? (tie ? 'Los dos adivinaron en ' + t(myA) + '.'
+        : won ? (opp.guessedAs ? 'Adivinaste en ' + t(myA) + ' contra ' + t(opA) + ' de ' + opp.name + '.' : 'Adivinaste en ' + t(myA) + ' y ' + opp.name + ' ya no te podía alcanzar.')
+          : (s.players[s.me].guessedAs ? opp.name + ' adivinó en ' + t(opA) + ' contra tus ' + t(myA) + '.' : opp.name + ' adivinó en ' + t(opA) + ' y ya no lo podías alcanzar.'))
+      : group
       ? (won ? '¡Adivinaste la frase del grupo de ' + opp.name + '!' : opp.name + ' adivinó la frase de tu grupo.')
       : won
         ? '¡Adivinaste el personaje de ' + opp.name + '!'
@@ -622,7 +683,7 @@
     const newRound = !prev || prev.round !== s.round;
     if (newRound || (s.phase === 'playing' && prev.phase !== 'playing')) {
       // ronda nueva (revancha o cambio de modo/pools) o arranque del juego tras escribir las frases
-      if (newRound) { Ragdoll.clearAll(); Board.clear(); struck.clear(); rivalStruck = []; document.querySelectorAll('.crack').forEach(c => c.remove()); }
+      if (newRound) { Ragdoll.clearAll(); Board.clear(); struck.clear(); rivalStruck = []; document.querySelectorAll('.crack').forEach(c => c.remove()); Who.reset(); }
       zoneLocal = null;
       guessPending = false;
       celebrationUntil = 0;
@@ -665,6 +726,15 @@
     if (mine) zoneLocal = null;
     updateZoneUI();
   });
+  // ¿Quién soy?: respuesta al "¿Soy...?" y gestos del rival (estos llegan por RELAY: Who los valida).
+  Net.on('whoResult', d => {
+    if (!d) return;
+    if (d.yes) Sfx.good(); else Sfx.bad();
+    Who.onResult(d);
+    celebrationUntil = Date.now() + 2000; // que se vea la animación antes del cartel de fin de ronda
+    setTimeout(render, 2050);
+  });
+  Net.on('whoEmote', d => Who.onEmote(d));
   Net.on('slow', () => { connBanner = 'Despertando el servidor… puede tardar hasta un minuto.'; updateBanner(); });
   Net.on('close', () => { connBanner = 'Conexión perdida. Reconectando…'; updateBanner(); });
   Net.on('open', () => {
@@ -701,6 +771,12 @@
     chars.forEach(c => { charMap[c.id] = c; });
     buildGallery(null);
     Board.init({ send: (ev, data) => Net.send(ev, data) });
+    Who.init({
+      send: (ev, data, cb) => Net.send(ev, data, cb),
+      charById: id => charMap[id],
+      poolChars: () => chars.filter(c => state && state.pools.includes(c.pool)),
+      esc, toast, errText,
+    });
     Ragdoll.init($('fly'), {
       character: id => charMap[id] || { name: id, file: '' },
       zoneRect: side => $('box' + side).getBoundingClientRect(),

@@ -1062,6 +1062,12 @@
   "pool": "dnd"
  },
  {
+  "id": "dnd-shizuko-tachibana",
+  "name": "Shizuko Tachibana",
+  "file": "personajes/dnd-shizuko-tachibana.webp",
+  "pool": "dnd"
+ },
+ {
   "id": "dnd-splinter",
   "name": "Splinter",
   "file": "personajes/dnd-splinter.webp",

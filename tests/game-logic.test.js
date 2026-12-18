@@ -407,3 +407,97 @@ test('parcialmente: respuesta a preguntas, veredicto de personaje y de frase', (
   assert.equal(room.turn, 1 - t);
   assert.equal(room.chat.at(-1).text, 'Parcialmente');
 });
+
+// ---------- ¿Quién soy? ----------
+function whoStarted(starter = 0) {
+  const ctx = ready2();
+  ctx.room.gameMode = 'whoami';
+  ctx.room.nextStarter = starter;
+  G.startRound(ctx.room, CHARS, Math.random);
+  return ctx;
+}
+
+test('¿Quién soy?: nunca tocan el mismo personaje', () => {
+  for (let k = 0; k < 200; k++) {
+    const { room } = whoStarted();
+    assert.notEqual(room.players[0].character, room.players[1].character);
+  }
+});
+
+test('¿Quién soy?: cada uno ve el personaje del rival pero no el suyo', () => {
+  const { room } = whoStarted();
+  const v0 = G.viewFor(room, idAt(room, 0));
+  assert.equal(v0.myCharacter, null);
+  assert.equal(v0.opponentCharacter, room.players[1].character);
+  assert.ok(!JSON.stringify(v0).includes('"' + room.players[0].character + '"'), 'no filtra mi propio personaje');
+});
+
+test('¿Quién soy?: NO sigue el mismo turno, SÍ le pasa el turno al otro y revela el propio', () => {
+  const { room } = whoStarted(0);
+  const a = idAt(room, 0), b = idAt(room, 1);
+  const wrong = CHARS.find(c => c !== room.players[0].character);
+  assert.throws(() => G.whoGuess(room, b, wrong), /NO_ES_TU_TURNO/);
+  G.whoGuess(room, a, wrong);
+  assert.equal(room.awaiting, 'whoVerdict');
+  assert.throws(() => G.whoGuess(room, a, wrong), /ESPERANDO_RESPUESTA/);
+  assert.throws(() => G.whoAnswer(room, a, true), /NO_PUEDES_RESPONDER/);
+  const r1 = G.whoAnswer(room, b, false);
+  assert.deepEqual([r1.yes, room.turn, room.awaiting], [false, 0, 'ask']);
+  G.whoGuess(room, a, room.players[0].character);
+  G.whoAnswer(room, b, true);
+  assert.equal(room.turn, 1);
+  assert.equal(room.phase, 'playing');
+  assert.equal(G.viewFor(room, a).myCharacter, room.players[0].character);
+  assert.equal(G.viewFor(room, b).myCharacter, null);
+});
+
+test('¿Quién soy?: gana quien adivinó con menos intentos', () => {
+  const { room } = whoStarted(0);
+  const a = idAt(room, 0), b = idAt(room, 1);
+  const wrongA = CHARS.find(c => c !== room.players[0].character);
+  G.whoGuess(room, a, wrongA); G.whoAnswer(room, b, false);
+  G.whoGuess(room, a, room.players[0].character); G.whoAnswer(room, b, true); // A: 2 intentos
+  G.whoGuess(room, b, room.players[1].character);
+  const r = G.whoAnswer(room, a, true); // B: 1 intento
+  assert.deepEqual([r.roundOver, r.winner, room.phase, room.wins[1], room.nextStarter], [true, 1, 'roundOver', 1, 0]);
+});
+
+test('¿Quién soy?: termina antes si el segundo ya no puede alcanzar al primero', () => {
+  const { room } = whoStarted(0);
+  const a = idAt(room, 0), b = idAt(room, 1);
+  G.whoGuess(room, a, room.players[0].character); G.whoAnswer(room, b, true); // A: 1 intento
+  const wrongB = CHARS.find(c => c !== room.players[1].character);
+  const r = G.whoAnswer(room, a, (G.whoGuess(room, b, wrongB), false)); // B falla el primero: ya no puede empatar
+  assert.deepEqual([r.roundOver, room.winner, room.wins[0]], [true, 0, 1]);
+});
+
+test('¿Quién soy?: con los mismos intentos es empate y nadie suma', () => {
+  const { room } = whoStarted(0);
+  const a = idAt(room, 0), b = idAt(room, 1);
+  G.whoGuess(room, a, room.players[0].character); G.whoAnswer(room, b, true);
+  G.whoGuess(room, b, room.players[1].character); G.whoAnswer(room, a, true);
+  assert.deepEqual([room.phase, room.winner, room.wins[0], room.wins[1]], ['roundOver', null, 0, 0]);
+});
+
+test('¿Quién soy?: no hay preguntas por turno ni regalos, pero sí chat libre', () => {
+  const { room } = whoStarted(0);
+  const a = idAt(room, 0), b = idAt(room, 1);
+  assert.throws(() => G.ask(room, a, '¿Soy hombre?'), /MODO_INCORRECTO/);
+  assert.throws(() => G.skip(room, a), /MODO_INCORRECTO/);
+  assert.throws(() => G.gift(room, a, CHARS[0]), /MODO_INCORRECTO/);
+  assert.throws(() => G.guess(room, a, CHARS[0]), /MODO_INCORRECTO/);
+  G.say(room, b, 'mmm tenés pinta de villano');
+  assert.equal(room.chat.at(-1).kind, 'say');
+  assert.throws(() => G.say(room, a, ''), /PREGUNTA_INVALIDA/);
+});
+
+test('¿Quién soy? se puede elegir como modo en la configuración', () => {
+  const { room } = ready2();
+  const POOLS = { bc: CHARS };
+  G.beginChoosing(room, POOLS);
+  G.setDraft(room, idAt(room, 0), { pools: ['bc'], gameMode: 'whoami' }, POOLS);
+  G.acceptDraft(room, idAt(room, 0), POOLS);
+  G.acceptDraft(room, idAt(room, 1), POOLS);
+  assert.equal(room.gameMode, 'whoami');
+  assert.equal(room.phase, 'playing');
+});

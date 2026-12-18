@@ -38,7 +38,7 @@ Nota: en el plan gratis el servidor se duerme tras un rato sin uso; la primera v
 ## Estructura
 - `server.js`: servidor HTTP + WebSocket (librería `ws`), salas en memoria.
 - `game-logic.js`: reglas puras (sorteo, turnos, adivinanzas, revancha).
-- `public/`: interfaz (`index.html`, `style.css`, `net.js`, `sfx.js`, `ragdoll.js`, `game.js`), imágenes optimizadas en `personajes/` y `characters.json`.
+- `public/`: interfaz (`index.html`, `style.css`, `net.js`, `sfx.js`, `ragdoll.js`, `game.js`, `whoami.js`), imágenes optimizadas en `personajes/`, `characters.json` e `img/` (silueta y dorso de las cartas de ¿Quién soy?).
 - `tests/`: tests automáticos.
 
 ## Agregar o cambiar personajes
@@ -55,3 +55,4 @@ Las imágenes originales están en `PERSONAJES/`. Las que usa el juego son versi
 - Botón "⚙ Cambiar modo": en cualquier momento uno propone otro modo/pools; si el rival acepta arranca una ronda nueva y el marcador se mantiene.
 - Cada jugador sortea por separado: pueden tocar el mismo personaje.
 - Los personajes tachados de cada jugador se muestran debajo de su personaje.
+- Modo **¿Quién soy?**: ves la carta en la cabeza de la silueta de tu rival, pero la tuya no (aparece el dorso: el huevo). Discuten por el chat libre y, en tu turno, con **¿Soy...?** mostrás una carta de la biblioteca: el rival responde SÍ o NO. Con NO seguís intentando; con SÍ se revela tu carta y le toca al otro. Gana quien adivine con menos intentos (empate si igualan). En la **Biblioteca** tachás cartas (solo para vos) y arrastrás a tu mano la que creés ser. La silueta reacciona: asiente con el pulgar, niega con el dedito, achina los ojos o duda mientras le mostrás una carta, y hay 6 gestos para mandarle al rival. En este modo los dos personajes nunca coinciden.

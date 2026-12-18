@@ -6,7 +6,8 @@ const ANSWERS = ['Sí', 'No', 'Parcialmente', 'No sé'];
 const MAX_QUESTION = 200;
 const MAX_NAME = 20;
 const MAX_PHRASE = 80;
-const GAME_MODES = ['guess', 'group']; // guess: adivinar personaje · group: grupo social
+const MAX_SAY = 200;
+const GAME_MODES = ['guess', 'group', 'whoami']; // guess: adivinar personaje · group: grupo social · whoami: ¿Quién soy?
 
 function fail(code) { throw new Error(code); }
 
@@ -16,13 +17,15 @@ function createRoom(code) {
     players: [],
     phase: 'lobby', // lobby | choosing | setup | playing | roundOver | ended
     pools: [], // pools activos, ej: ['bc', 'jjk']
-    gameMode: null, // 'guess' | 'group'
+    gameMode: null, // 'guess' | 'group' | 'whoami'
     draft: null, // configuración que se está armando en 'choosing': { pools, gameMode }
     accept: [false, false],
     change: null, // propuesta de cambio en plena partida: { by, pools, gameMode }
     turn: 0,
-    awaiting: 'ask', // ask | answer | verdict | phraseVerdict
-    pending: null, // grupo social: { kind: 'propose', from, characterId } | { kind: 'phrase', from, text }
+    awaiting: 'ask', // ask | answer | verdict | phraseVerdict | whoVerdict
+    // grupo social: { kind: 'propose', from, characterId } | { kind: 'phrase', from, text }
+    // ¿Quién soy?: { kind: 'whoami', from, characterId }
+    pending: null,
     winner: null,
     wins: [0, 0],
     chat: [],
@@ -47,6 +50,7 @@ function addPlayer(room, id, name) {
   room.players.push({
     id, token, name: clean, ready: false, character: null, connected: true,
     phrase: null, confirmed: [], partial: [], rejected: [], discarded: [],
+    attempts: 0, guessedAs: null, // ¿Quién soy?: intentos "¿Soy...?" y personaje con el que acertó
   });
   return { index: room.players.length - 1, token };
 }
@@ -124,6 +128,15 @@ function pickTwo(pool, rng) {
   return [pool[a], pool[b]];
 }
 
+// ¿Quién soy?: acá NO pueden coincidir, porque cada uno ve la carta del otro en su cabeza.
+function pickDistinct(pool, rng) {
+  if (pool.length < 2) return pickTwo(pool, rng);
+  const a = Math.floor(rng() * pool.length);
+  let b = Math.floor(rng() * (pool.length - 1));
+  if (b >= a) b += 1;
+  return [pool[a], pool[b]];
+}
+
 function startRound(room, characterIds, rng = Math.random) {
   if (room.players.length !== 2) fail('FALTAN_JUGADORES');
   if (!room.gameMode) room.gameMode = 'guess';
@@ -136,9 +149,11 @@ function startRound(room, characterIds, rng = Math.random) {
     p.partial = [];
     p.rejected = [];
     p.discarded = [];
+    p.attempts = 0;
+    p.guessedAs = null;
   });
-  if (room.gameMode === 'guess') {
-    const [c0, c1] = pickTwo(room.pool, rng);
+  if (room.gameMode === 'guess' || room.gameMode === 'whoami') {
+    const [c0, c1] = room.gameMode === 'whoami' ? pickDistinct(room.pool, rng) : pickTwo(room.pool, rng);
     room.players[0].character = c0;
     room.players[1].character = c1;
     room.phase = 'playing';
@@ -177,6 +192,10 @@ function requirePlaying(room) {
 function requireMode(room, mode) {
   if (room.gameMode !== mode) fail('MODO_INCORRECTO');
 }
+// En ¿Quién soy? no hay preguntas por turnos: se discute libre y se usa "¿Soy...?".
+function requireNotWho(room) {
+  if (room.gameMode === 'whoami') fail('MODO_INCORRECTO');
+}
 function requireMyAsk(room, i) {
   if (i !== room.turn) fail('NO_ES_TU_TURNO');
   if (room.awaiting !== 'ask') fail('ESPERANDO_RESPUESTA');
@@ -189,6 +208,7 @@ function passTurn(room) {
 
 function ask(room, id, text) {
   requirePlaying(room);
+  requireNotWho(room);
   const i = indexOf(room, id);
   requireMyAsk(room, i);
   const t = String(text || '').trim();
@@ -201,6 +221,7 @@ function ask(room, id, text) {
 
 function answer(room, id, ans) {
   requirePlaying(room);
+  requireNotWho(room);
   const i = indexOf(room, id);
   if (room.awaiting !== 'answer' || i === room.turn) fail('NO_PUEDES_RESPONDER');
   if (!ANSWERS.includes(ans)) fail('RESPUESTA_INVALIDA');
@@ -302,6 +323,7 @@ function judgePhrase(room, id, correct) {
 // Grupo social: lo sumás vos mismo a tu grupo. Adivinar personaje: avisás que NO es tu personaje.
 function gift(room, id, characterId) {
   requirePlaying(room);
+  requireNotWho(room);
   const i = indexOf(room, id);
   if (!room.pool.includes(characterId)) fail('PERSONAJE_INVALIDO');
   const p = room.players[i];
@@ -325,11 +347,86 @@ function gift(room, id, characterId) {
 // Ceder el turno: solo quien tiene el turno y antes de hacer su pregunta.
 function skip(room, id) {
   requirePlaying(room);
+  requireNotWho(room);
   const i = indexOf(room, id);
   requireMyAsk(room, i);
   const msg = { from: i, kind: 'skip', text: 'cedió su turno' };
   room.chat.push(msg);
   passTurn(room);
+  return msg;
+}
+
+// ---------- ¿Quién soy? ----------
+// Cada uno ve el personaje del rival (en su cabeza) pero no el propio. Por turnos, uno intenta
+// adivinar el suyo: muestra una carta ("¿Soy...?") y el rival dice SÍ o NO. Con NO sigue
+// intentando; con SÍ le toca al otro. Gana quien adivinó con menos intentos (empate si igualan).
+function whoGuess(room, id, characterId) {
+  requirePlaying(room);
+  requireMode(room, 'whoami');
+  const i = indexOf(room, id);
+  requireMyAsk(room, i);
+  if (room.players[i].guessedAs != null) fail('YA_ADIVINASTE');
+  if (!room.pool.includes(characterId)) fail('PERSONAJE_INVALIDO');
+  room.players[i].attempts += 1;
+  room.pending = { kind: 'whoami', from: i, characterId };
+  room.awaiting = 'whoVerdict';
+  const msg = { from: i, kind: 'whoGuess', characterId };
+  room.chat.push(msg);
+  return msg;
+}
+
+function finishWho(room) {
+  const [a, b] = room.players;
+  room.phase = 'roundOver';
+  room.pending = null;
+  room.awaiting = 'ask';
+  const score = p => (p.guessedAs != null ? p.attempts : Infinity); // si no llegó a adivinar, pierde
+  if (score(a) === score(b)) {
+    room.winner = null; // empate: nadie suma
+    room.nextStarter = null;
+    return;
+  }
+  const w = score(a) < score(b) ? 0 : 1;
+  room.winner = w;
+  room.wins[w] += 1;
+  room.nextStarter = 1 - w; // empieza el que perdió
+}
+
+// El rival responde al "¿Soy...?": yes = true (SÍ) | false (NO).
+function whoAnswer(room, id, yes) {
+  requirePlaying(room);
+  requireMode(room, 'whoami');
+  const i = indexOf(room, id);
+  if (room.awaiting !== 'whoVerdict' || !room.pending || room.pending.from === i) fail('NO_PUEDES_RESPONDER');
+  const { from, characterId } = room.pending;
+  const ok = !!yes;
+  room.chat.push({ from: i, kind: 'whoVerdict', characterId, text: ok ? 'Sí' : 'No' });
+  room.pending = null;
+  room.awaiting = 'ask';
+  const guesser = room.players[from];
+  const other = room.players[1 - from];
+  if (ok) guesser.guessedAs = characterId;
+  const result = { by: from, characterId, yes: ok, roundOver: false, winner: null };
+  // Termina si los dos adivinaron, o si el que sigue ya no puede empatar al que adivinó.
+  if (other.guessedAs != null && (ok || guesser.attempts >= other.attempts)) {
+    finishWho(room);
+    result.roundOver = true;
+    result.winner = room.winner;
+  } else if (ok) {
+    room.turn = 1 - from; // adivinó: le toca al otro
+  }
+  return result;
+}
+
+// Chat libre de ¿Quién soy? (acá se discute, no hay preguntas por turnos).
+function say(room, id, text) {
+  requirePlaying(room);
+  requireMode(room, 'whoami');
+  const i = indexOf(room, id);
+  const t = String(text || '').trim();
+  if (!t || t.length > MAX_SAY) fail('PREGUNTA_INVALIDA');
+  const msg = { from: i, kind: 'say', text: t };
+  room.chat.push(msg);
   return msg;
 }
 
@@ -376,6 +473,10 @@ function viewFor(room, id) {
   const opp = 1 - me;
   const over = room.phase === 'roundOver' || room.phase === 'ended';
   const hidden = room.phase === 'lobby' || room.phase === 'choosing';
+  const who = room.gameMode === 'whoami';
+  // ¿Quién soy? se juega al revés: veo el personaje del rival y el mío recién cuando lo adivino.
+  const meP = room.players[me];
+  const myHidden = hidden || (who && !over && meP.guessedAs == null);
   const view = {
     code: room.code,
     phase: room.phase,
@@ -396,14 +497,13 @@ function viewFor(room, id) {
     players: room.players.map(p => ({
       name: p.name, ready: p.ready, connected: p.connected,
       hasPhrase: !!p.phrase, confirmed: p.confirmed.slice(), partial: p.partial.slice(), rejected: p.rejected.slice(), discarded: p.discarded.slice(),
+      attempts: p.attempts, guessedAs: p.guessedAs,
     })),
-    myCharacter: hidden ? null : room.players[me].character,
+    myCharacter: myHidden ? null : meP.character,
     myPhrase: hidden ? null : room.players[me].phrase,
   };
-  if (over && room.players[opp]) {
-    view.opponentCharacter = room.players[opp].character;
-    view.opponentPhrase = room.players[opp].phrase;
-  }
+  if (room.players[opp] && (over || (who && !hidden))) view.opponentCharacter = room.players[opp].character;
+  if (over && room.players[opp]) view.opponentPhrase = room.players[opp].phrase;
   return view;
 }
 
@@ -412,5 +512,6 @@ module.exports = {
   createRoom, addPlayer, reconnect, setReady, allReady,
   beginChoosing, setDraft, acceptDraft, startRound, setPhrase,
   ask, answer, guess, propose, verdict, guessPhrase, judgePhrase, skip, gift,
+  whoGuess, whoAnswer, say,
   proposeChange, answerChange, rematchVote, viewFor,
 };

@@ -703,3 +703,173 @@ input:focus { outline: none; box-shadow: inset 4px 4px 0 #050310, 0 0 0 var(--px
 ::-webkit-scrollbar-track { background: #0d0822; }
 ::-webkit-scrollbar-thumb { background: #5b3fa0; border: 3px solid #0d0822; }
 @media (prefers-reduced-motion: reduce) { body::before, .logo span, .box .q, #turnInfo.mine { animation: none; } }
+
+/* =====================================================================
+   ¿QUIÉN SOY? — silueta del rival con su carta en la cabeza, biblioteca y gestos
+   ===================================================================== */
+#screenGame.whoami #gallery, #screenGame.whoami #galhint { display: none; }
+#whoStage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 8px; }
+#whoStage.hidden { display: none; }
+.who-left { display: flex; flex-direction: column; min-height: 0; padding: 8px; gap: 6px; }
+.who-sil-wrap {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  background: linear-gradient(180deg, #efe9ff 0 34%, #ddd2fb 34% 62%, #c9b9f2 62% 84%, #b6a2e6 84% 100%);
+  border: var(--px) solid var(--px-ink);
+}
+.who-sil { display: block; width: 100%; height: 100%; overflow: visible; padding-top: 12px; }
+.who-label { text-align: center; font-size: 14px; color: var(--muted); }
+.who-label b { color: var(--px-gold); }
+.who-right { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-height: 0; overflow-y: auto; }
+.who-right > .btn { width: 100%; }
+.gm-ico { width: 34px; height: 34px; object-fit: contain; background: #fff; vertical-align: middle; margin-right: 8px; image-rendering: auto; }
+
+/* recuadros laterales */
+.box.whoopp { box-shadow: 0 0 0 var(--px) var(--px-cyan), 6px 6px 0 var(--px-ink) !important; }
+.box.dorso { background: #fff7ed; }
+.box.dorso img { object-fit: contain; image-rendering: auto; }
+
+/* silueta: partes */
+.who-sil #whoHead { transform-origin: 200px 300px; animation: who-idle 4s ease-in-out infinite; }
+.who-sil #whoEyes { transform-origin: 200px 178px; }
+.who-sil .eye { transform-box: fill-box; transform-origin: center; animation: who-blink 5s infinite; }
+.who-sil .m { opacity: 0; }
+.who-sil .m-smile { opacity: 1; }
+.who-sil .brow { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.who-sil .who-hand { opacity: 0; transform-origin: 300px 400px; }
+.who-sil .wag { transform-origin: 305px 395px; }
+@keyframes who-idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+@keyframes who-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes who-pop {
+  0% { opacity: 0; transform: translateY(80px) scale(0.6); }
+  18% { opacity: 1; transform: translateY(-6px) scale(1.08); }
+  28%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(60px); }
+}
+/* SÍ: asiente + pulgar arriba */
+.who-sil.anim-si #whoHead { animation: who-nod 0.8s ease-in-out 2; }
+@keyframes who-nod { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(18px) scaleY(0.97); } 65% { transform: translateY(-5px); } }
+.who-sil.anim-si #whoThumb { animation: who-pop 1.9s ease forwards; }
+.who-sil.anim-si .m-smile { opacity: 0; }
+.who-sil.anim-si .m-open { opacity: 1; }
+.who-sil.anim-si .eye { animation: none; transform: scaleY(0.55); }
+/* NO: niega con la cabeza + dedito */
+.who-sil.anim-no #whoHead { animation: who-shake 0.55s ease-in-out 3; }
+@keyframes who-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+.who-sil.anim-no #whoFinger { animation: who-pop 1.9s ease forwards; }
+.who-sil.anim-no .wag { animation: who-wag 0.3s ease-in-out 6 alternate; }
+@keyframes who-wag { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } }
+.who-sil.anim-no .m-smile { opacity: 0; }
+.who-sil.anim-no .m-flat { opacity: 1; }
+.who-sil.anim-no .brow { opacity: 1; }
+/* ACHINAR: entrecierra los ojos y se acerca a la carta */
+.who-sil.anim-achinar #whoHead { animation: who-lean 1.7s ease-in-out; }
+@keyframes who-lean { 0%, 100% { transform: none; } 25%, 80% { transform: translateY(8px) scale(1.05); } }
+.who-sil.anim-achinar .eye { animation: who-squint 1.7s ease-in-out; }
+@keyframes who-squint { 0%, 100% { transform: scaleY(1); } 20%, 85% { transform: scaleY(0.18) scaleX(1.1); } }
+.who-sil.anim-achinar .m-smile { opacity: 0; }
+.who-sil.anim-achinar .m-flat { opacity: 1; }
+/* DUDAR: ceja levantada, boca torcida, mira de reojo */
+.who-sil.anim-duda #whoHead { animation: who-tilt 1.9s ease-in-out; }
+@keyframes who-tilt { 0%, 100% { transform: rotate(0); } 25%, 80% { transform: rotate(8deg); } }
+.who-sil.anim-duda #whoEyes { animation: who-glance 1.9s ease-in-out; }
+@keyframes who-glance { 0%, 100% { transform: none; } 20%, 45% { transform: translateX(-9px); } 55%, 85% { transform: translateX(9px); } }
+.who-sil.anim-duda .brow-r { opacity: 1; transform: translateY(-12px) rotate(-14deg); }
+.who-sil.anim-duda .brow-l { opacity: 1; }
+.who-sil.anim-duda .m-smile { opacity: 0; }
+.who-sil.anim-duda .m-doubt { opacity: 1; }
+/* PENSAR: mira para arriba, boquita en O */
+.who-sil.anim-pensar #whoHead { animation: who-tilt-l 2.2s ease-in-out; }
+@keyframes who-tilt-l { 0%, 100% { transform: rotate(0); } 25%, 80% { transform: rotate(-7deg); } }
+.who-sil.anim-pensar #whoEyes { animation: who-look-up 2.2s ease-in-out; }
+@keyframes who-look-up { 0%, 100% { transform: none; } 20%, 85% { transform: translate(7px, -9px); } }
+.who-sil.anim-pensar .m-smile { opacity: 0; }
+.who-sil.anim-pensar .m-o { opacity: 1; }
+/* REÍR */
+.who-sil.anim-risa #whoHead { animation: who-laugh 0.27s ease-in-out 6; }
+@keyframes who-laugh { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px) rotate(-2deg); } }
+.who-sil.anim-risa .m-smile { opacity: 0; }
+.who-sil.anim-risa .m-open { opacity: 1; }
+.who-sil.anim-risa .eye { animation: none; transform: scaleY(0.35); }
+/* PENSANDO (en bucle) mientras le mostrás una carta: intenta no ser obvio */
+.who-sil.thinking:not([class*="anim-"]) #whoHead { animation: who-th-head 7s ease-in-out infinite; }
+.who-sil.thinking:not([class*="anim-"]) #whoEyes { animation: who-th-glance 7s ease-in-out infinite; }
+.who-sil.thinking:not([class*="anim-"]) .eye { animation: who-th-squint 7s ease-in-out infinite; }
+.who-sil.thinking:not([class*="anim-"]) .brow-r { animation: who-th-brow 7s ease-in-out infinite; }
+.who-sil.thinking:not([class*="anim-"]) .m-smile { animation: who-th-m1 7s step-end infinite; }
+.who-sil.thinking:not([class*="anim-"]) .m-flat { animation: who-th-m2 7s step-end infinite; }
+.who-sil.thinking:not([class*="anim-"]) .m-doubt { animation: who-th-m3 7s step-end infinite; }
+@keyframes who-th-head { 0%, 100% { transform: none; } 15%, 35% { transform: translateY(8px) scale(1.05); } 55%, 75% { transform: rotate(7deg); } 85% { transform: rotate(-4deg); } }
+@keyframes who-th-glance { 0%, 50%, 100% { transform: none; } 58%, 66% { transform: translateX(-9px); } 70%, 78% { transform: translateX(9px); } }
+@keyframes who-th-squint { 0%, 10%, 40%, 100% { transform: scaleY(1); } 15%, 35% { transform: scaleY(0.18) scaleX(1.1); } }
+@keyframes who-th-brow { 0%, 50%, 82%, 100% { opacity: 0; transform: none; } 55%, 78% { opacity: 1; transform: translateY(-12px) rotate(-14deg); } }
+@keyframes who-th-m1 { 0% { opacity: 1; } 12% { opacity: 0; } 85% { opacity: 1; } }
+@keyframes who-th-m2 { 0% { opacity: 0; } 12% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes who-th-m3 { 0% { opacity: 0; } 50% { opacity: 1; } 85% { opacity: 0; } }
+
+/* carta que le mostrás + globito */
+.who-shown { position: absolute; left: 3%; bottom: 6%; width: 110px; transform: rotate(-8deg); animation: who-show 0.4s steps(6, end); }
+@keyframes who-show { from { transform: translateY(70px) rotate(-20deg); opacity: 0; } to { transform: rotate(-8deg); opacity: 1; } }
+.who-bubble {
+  position: absolute; top: 12px; right: 12px; padding: 8px 14px; background: #fff; color: var(--px-ink);
+  font-family: var(--pixel-title); font-size: 13px; border: var(--px) solid var(--px-ink); box-shadow: 4px 4px 0 var(--px-ink);
+  animation: who-bub 0.25s steps(4, end);
+}
+.who-bubble.yes { background: var(--px-green); }
+.who-bubble.no { background: var(--px-red); color: #fff; }
+@keyframes who-bub { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* cartas */
+.who-card { width: 100px; margin: 0 auto; background: #fff; color: var(--px-ink); border: var(--px) solid #e11d2a; box-shadow: 4px 4px 0 var(--px-ink); padding: 3px; font-size: 12px; font-weight: 700; text-align: center; }
+.who-card img { display: block; width: 100%; height: 104px; object-fit: cover; image-rendering: auto; background: #e5e7eb; }
+.who-card span { display: block; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who-card.empty { background: transparent; color: var(--muted); border: var(--px) dashed var(--line); box-shadow: none; height: 140px; display: flex; flex-direction: column; justify-content: center; font-size: 26px; }
+.who-card.empty span { font-size: 12px; }
+.who-hand-wrap { text-align: center; }
+.who-hand-wrap small { display: block; margin-top: 6px; color: var(--muted); }
+.who-handslot { cursor: pointer; display: inline-block; }
+.dropzone.drop-over { outline: var(--px) dashed var(--px-cyan); outline-offset: 4px; }
+
+/* responder SÍ / NO */
+.who-answer { background: #241656; border: var(--px) solid var(--px-cyan); padding: 8px; text-align: center; animation: who-bub 0.25s steps(4, end); }
+.who-answer p { margin: 0 0 8px; font-size: 14px; }
+.who-answer-cards { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.who-answer-cards .who-card { width: 82px; }
+.who-answer-cards .who-card img { height: 84px; }
+.who-vs { font-size: 11px; color: var(--muted); max-width: 44px; }
+.who-yn { display: flex; gap: 6px; margin-top: 8px; }
+.who-yn .btn { flex: 1; }
+
+/* gestos */
+.who-emotes-title { font-size: 12px; color: var(--muted); text-align: center; }
+.who-emotes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.who-emote { display: flex; flex-direction: column; align-items: center; font-size: 20px; padding: 6px 2px; }
+.who-emote small { font-size: 11px; }
+.who-emote.sent { animation: who-sent 0.45s steps(3, end); }
+@keyframes who-sent { 50% { transform: scale(1.15); filter: brightness(1.5); } }
+
+/* chat libre */
+#sayForm { display: flex; gap: 6px; }
+#sayForm input { flex: 1; }
+#sayForm .btn { margin: 0; white-space: nowrap; }
+
+/* biblioteca */
+.who-lib-box { width: min(820px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 32px); overflow: hidden; }
+.who-lib-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.who-lib-head h2 { margin: 0; text-align: left; }
+.modal-box .who-lib-head .btn { width: auto; margin: 0; }
+.who-lib-grid { flex: 1; min-height: 160px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 4px; }
+.who-lcard { position: relative; cursor: pointer; user-select: none; background: #0f0a26; border: var(--px) solid var(--px-ink); box-shadow: 0 0 0 2px #5b3fa0; padding: 4px; font-size: 12px; text-align: center; }
+.who-lcard img { display: block; width: 100%; height: 88px; object-fit: cover; image-rendering: auto; }
+.who-lcard span { display: block; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who-lcard.crossed { opacity: 0.35; }
+.who-lcard.crossed::after { content: "✖"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; color: var(--px-red); text-shadow: 4px 4px 0 var(--px-ink); pointer-events: none; }
+.who-lcard.inhand { box-shadow: 0 0 0 var(--px) var(--px-gold); }
+.who-lcard.inhand::before { content: "✋"; position: absolute; top: 2px; left: 4px; font-size: 18px; }
+.who-lcard.selected { box-shadow: 0 0 0 var(--px) var(--px-cyan); transform: translateY(-3px); }
+.who-lhand { position: absolute; top: 4px; right: 4px; padding: 1px 5px; font-size: 14px; background: var(--px-ink); color: #fff; border: 2px solid #5b3fa0; cursor: pointer; }
+.who-lib-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.who-lib-hand { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 6px; border: var(--px) dashed var(--line); font-size: 14px; text-align: left; }
+.who-lib-hand::before { content: "✋ Mano:"; font-weight: 700; color: var(--px-gold); }
+.who-lib-hand img { width: 42px; height: 42px; object-fit: cover; image-rendering: auto; }
+.modal-box .who-lib-foot .btn { flex: 1; width: auto; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .who-sil *, .who-sil { animation-duration: 0.01s !important; } }

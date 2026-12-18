@@ -102,6 +102,10 @@
           <button class="btn part" data-c="p">Parcialmente</button>
           <button class="btn bad" data-c="0">No es</button>
         </div>
+        <form id="sayForm" class="hidden">
+          <input id="sayInput" maxlength="200" placeholder="Discutan acá: pistas, situaciones, chicanas…" autocomplete="off">
+          <button class="btn gold small">Enviar</button>
+        </form>
         <div id="answerBtns" class="hidden">
           <button class="btn good" data-a="Sí">Sí</button>
           <button class="btn bad" data-a="No">No</button>
@@ -112,6 +116,72 @@
     </div>
     <div class="galhint" id="galhint">Clic izquierdo: tachar · Clic derecho (mantener): agarrar y arrastrar · Soltá en el “?” del rival para adivinar</div>
     <div id="gallery"></div>
+
+    <!-- ¿Quién soy?: silueta del rival con su carta en la cabeza -->
+    <div id="whoStage" class="hidden">
+      <div class="who-left panel">
+        <div class="who-sil-wrap">
+          <svg id="whoSil" class="who-sil" viewBox="0 -45 400 505" aria-label="Silueta de tu rival">
+            <defs><clipPath id="whoCardClip"><rect x="143" y="-27" width="114" height="133" /></clipPath></defs>
+            <path d="M28 460 C28 350 105 303 200 303 C295 303 372 350 372 460 Z" fill="#0a0716" />
+            <g id="whoHead">
+              <circle cx="200" cy="200" r="97" fill="#0a0716" />
+              <ellipse cx="200" cy="112" rx="66" ry="13" fill="#7f1d1d" />
+              <rect x="137" y="-33" width="126" height="145" fill="#e11d2a" />
+              <rect x="143" y="-27" width="114" height="133" fill="#fff" />
+              <image id="whoCardImg" x="143" y="-27" width="114" height="133" preserveAspectRatio="xMidYMid slice" clip-path="url(#whoCardClip)" />
+              <path d="M134 112 A66 13 0 0 0 266 112 Z" fill="#5c0f0f" />
+              <g id="whoEyes">
+                <ellipse class="eye" cx="162" cy="178" rx="16" ry="16" fill="#fff" />
+                <ellipse class="eye" cx="238" cy="178" rx="16" ry="16" fill="#fff" />
+              </g>
+              <path class="brow brow-l" d="M143 150 L182 158" stroke="#fff" stroke-width="7" stroke-linecap="round" />
+              <path class="brow brow-r" d="M218 158 L257 150" stroke="#fff" stroke-width="7" stroke-linecap="round" />
+              <path class="m m-smile" d="M152 228 Q200 262 248 228" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" />
+              <path class="m m-open" d="M155 226 Q200 292 245 226 Z" fill="#fff" />
+              <path class="m m-flat" d="M170 248 L230 248" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" />
+              <path class="m m-doubt" d="M158 250 Q174 238 190 248 T222 245 T244 236" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" />
+              <ellipse class="m m-o" cx="208" cy="250" rx="11" ry="14" fill="#fff" />
+            </g>
+            <g id="whoThumb" class="who-hand" fill="#0a0716" stroke="#fff" stroke-width="5" stroke-linejoin="round">
+              <rect x="288" y="384" width="34" height="80" rx="6" />
+              <rect x="290" y="286" width="24" height="62" rx="12" />
+              <rect x="268" y="330" width="68" height="60" rx="16" />
+              <path d="M272 350 H332 M272 370 H332" stroke-width="3" fill="none" />
+            </g>
+            <g id="whoFinger" class="who-hand" fill="#0a0716" stroke="#fff" stroke-width="5" stroke-linejoin="round">
+              <g class="wag">
+                <rect x="288" y="380" width="34" height="84" rx="6" />
+                <rect x="292" y="252" width="22" height="92" rx="11" />
+                <rect x="268" y="326" width="68" height="60" rx="16" />
+                <path d="M300 346 H332 M300 366 H332" stroke-width="3" fill="none" />
+              </g>
+            </g>
+          </svg>
+          <div id="whoShown" class="who-shown hidden"></div>
+          <div id="whoBubble" class="who-bubble hidden"></div>
+        </div>
+        <div id="whoOppLabel" class="who-label"></div>
+      </div>
+      <div class="who-right panel">
+        <div id="whoAnswer" class="who-answer hidden">
+          <p id="whoAnswerQ"></p>
+          <div id="whoAnswerCards" class="who-answer-cards"></div>
+          <div class="who-yn">
+            <button id="whoYes" class="btn good">👍 SÍ</button>
+            <button id="whoNo" class="btn bad">☝️ NO</button>
+          </div>
+        </div>
+        <button id="whoBtnGuess" class="btn gold">❓ ¿Soy...?</button>
+        <button id="whoBtnLib" class="btn">📚 Biblioteca</button>
+        <div class="who-hand-wrap">
+          <div id="whoHand" class="who-handslot dropzone" title="Tu mano: quién creés ser"></div>
+          <small>Tu mano: creo que soy…</small>
+        </div>
+        <div class="who-emotes-title">Gestos (tu rival los ve en tu silueta)</div>
+        <div id="whoEmotes" class="who-emotes"></div>
+      </div>
+    </div>
   </main>
 
   <!-- Jugador 2: lado derecho -->
@@ -221,6 +291,24 @@
   </div>
 </div>
 
+<!-- ¿Quién soy?: biblioteca (tachar, mano y elegir carta para "¿Soy...?") -->
+<div id="whoLib" class="modal hidden">
+  <div class="panel modal-box who-lib-box">
+    <div class="who-lib-head">
+      <h2 id="whoLibTitle">Biblioteca</h2>
+      <button id="whoLibClose" class="btn small" title="Cerrar">✕</button>
+    </div>
+    <p id="whoLibHint" class="sub"></p>
+    <input id="whoLibSearch" placeholder="Buscar personaje…" autocomplete="off">
+    <p id="whoLibCount" class="hint"></p>
+    <div id="whoLibGrid" class="who-lib-grid"></div>
+    <div class="who-lib-foot">
+      <div id="whoLibHand" class="who-lib-hand dropzone"></div>
+      <button id="whoLibConfirm" class="btn gold hidden">Elegí una carta</button>
+    </div>
+  </div>
+</div>
+
 <div id="fly"></div>
 
 <script src="net.js"></script>
@@ -228,6 +316,7 @@
 <script src="physics.js"></script>
 <script src="ragdoll.js"></script>
 <script src="board.js"></script>
+<script src="whoami.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -129,9 +129,17 @@ function createServer() {
       proposeChange: (cfg, reply) => act(() => G.proposeChange(room, id, cfg, POOLS), reply),
       answerChange: ({ yes } = {}, reply) => act(() => G.answerChange(room, id, yes, POOLS), reply),
       rematch: ({ yes } = {}, reply) => act(() => G.rematchVote(room, id, yes, null), reply),
+      // ¿Quién soy?
+      whoGuess: ({ characterId } = {}, reply) => act(() => G.whoGuess(room, id, characterId), reply),
+      whoAnswer: ({ yes } = {}, reply) => act(() => {
+        const r = G.whoAnswer(room, id, yes);
+        room.players.forEach(p => send(p.id, 'whoResult', { by: r.by, characterId: r.characterId, yes: r.yes }));
+        return r;
+      }, reply),
+      say: ({ text } = {}, reply) => act(() => G.say(room, id, text), reply),
     };
     // Eventos efímeros del ragdoll: se reenvían al rival sin tocar el estado del juego.
-    const RELAY = new Set(['dragMove', 'dragEnd', 'zoneDrop', 'zoneCancel', 'boardStroke', 'boardClear', 'boardOpen', 'strikes']);
+    const RELAY = new Set(['dragMove', 'dragEnd', 'zoneDrop', 'zoneCancel', 'boardStroke', 'boardClear', 'boardOpen', 'strikes', 'whoEmote']);
 
     ws.on('message', raw => {
       let msg;

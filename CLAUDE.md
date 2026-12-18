@@ -35,7 +35,7 @@
 
 ## Proyecto
 
-Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clover, la campaña D&D ("Torre D&D"), Jujutsu Kaisen y Konosuba. Dos modos: Adivinar personaje y Grupo social. Se juega en PC con mouse, por link con código de sala.
+Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clover, la campaña D&D ("Torre D&D"), Jujutsu Kaisen y Konosuba. Tres modos: Adivinar personaje, Grupo social y ¿Quién soy?. Se juega en PC con mouse, por link con código de sala.
 
 ### Stack
 - Node.js ≥ 18, sin framework. Única dependencia: `ws` (^8.17).
@@ -56,6 +56,8 @@ Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clove
   - `net.js` — cliente WS con reconexión exponencial (máx 5 s), acks, cola de mensajes con ack mientras está desconectado; evento `slow` a los 2,5 s.
   - `game.js` — UI principal (galería, tachados, chat, lobby, marcador). Usa `esc()` antes de cada `innerHTML`.
   - `board.js` — pizarrón compartido (asoma por arriba).
+  - `whoami.js` — UI del modo ¿Quién soy? (`window.Who`): silueta SVG animada del rival con su carta en la cabeza, biblioteca (tachados + mano en `localStorage` con clave `quiensoy:<sala>:<ronda>:<jugador>`), "¿Soy...?", respuesta SÍ/NO y gestos. `game.js` lo inicializa y llama a `Who.render(state)`.
+  - `img/` — `silueta.png` (ícono del modo) y `dorso.png` (el huevo: dorso de las cartas en ¿Quién soy?).
   - Bloc de notas (en `index.html` + `game.js`): privado, asoma por el borde del jugador (J1 izquierda, J2 derecha), se guarda en `localStorage` con clave `notas:<sala>:<jugador>`.
   - `ragdoll.js`, `physics.js` — arrastre de cartas con física de cuerpo rígido. `reject()`: adivinanza/propuesta fallida, el recuadro la rechaza (`onReject`, sacudón rojo) y sale disparada en modo `fall` hasta el piso. `celebrate()`: acierto, la foto se estrella (`slam`) y queda incrustada (`onImpact`: sacudón, flash, onda y grietas SVG que se borran en la ronda nueva).
   - `sfx.js` — sonidos.
@@ -68,23 +70,24 @@ Juego web para 2 jugadores tipo "Quién es Quién" con personajes de Black Clove
 
 ### Protocolo WebSocket
 - Mensaje: `{ ev, data, ack? }`. Respuesta con ack: `{ ack, data: { ok, ... } | { error: CODIGO } }`.
-- Eventos con estado (handlers): `createRoom`, `joinRoom` (acepta `token` para reconectar), `ready`, `setDraft`, `acceptDraft`, `setPhrase`, `ask`, `answer`, `skip`, `guess`, `propose`, `verdict`, `gift`, `guessPhrase`, `judgePhrase`, `proposeChange`, `answerChange`, `rematch`.
-- Servidor → cliente: `state` (resultado de `viewFor`), `guessResult`, `proposalResult`.
-- Eventos efímeros reenviados tal cual al rival (RELAY, sin validar ni tocar estado): `dragMove`, `dragEnd`, `zoneDrop`, `zoneCancel`, `boardStroke`, `boardClear`, `boardOpen`, `strikes`. Todo lo que llega por RELAY es input no confiable: validarlo/escaparlo en el cliente.
+- Eventos con estado (handlers): `createRoom`, `joinRoom` (acepta `token` para reconectar), `ready`, `setDraft`, `acceptDraft`, `setPhrase`, `ask`, `answer`, `skip`, `guess`, `propose`, `verdict`, `gift`, `guessPhrase`, `judgePhrase`, `proposeChange`, `answerChange`, `rematch`, `whoGuess`, `whoAnswer`, `say`.
+- Servidor → cliente: `state` (resultado de `viewFor`), `guessResult`, `proposalResult`, `whoResult`.
+- Eventos efímeros reenviados tal cual al rival (RELAY, sin validar ni tocar estado): `dragMove`, `dragEnd`, `zoneDrop`, `zoneCancel`, `boardStroke`, `boardClear`, `boardOpen`, `strikes`, `whoEmote`. Todo lo que llega por RELAY es input no confiable: validarlo/escaparlo en el cliente.
 
 ### Reglas del juego (fuente de verdad: `game-logic.js`)
 - Fases: `lobby` → `choosing` → (`setup` solo en grupo social) → `playing` → `roundOver` → (nueva ronda | `ended`).
-- Configuración = `{ pools: [...], gameMode: 'guess' | 'group' }`. En `choosing` hay un `draft` compartido: cualquiera lo cambia (`setDraft`, anula aceptaciones) y arranca cuando los dos hacen `acceptDraft`. Por defecto todos los pools tildados y modo `guess`.
+- Configuración = `{ pools: [...], gameMode: 'guess' | 'group' | 'whoami' }`. En `choosing` hay un `draft` compartido: cualquiera lo cambia (`setDraft`, anula aceptaciones) y arranca cuando los dos hacen `acceptDraft`. Por defecto todos los pools tildados y modo `guess`.
 - `room.round` sube en cada ronda nueva; el cliente resetea cartas/pizarrón/tachados cuando cambia.
 - **Adivinar personaje**: cada jugador sortea por separado (**puede tocar el mismo personaje**, intencional). **Sin vidas** (infinitas): adivinar solo en tu turno y antes de preguntar; acierto gana la ronda, error solo pasa el turno.
 - **Grupo social**: en `setup` cada uno escribe su frase secreta (≤ 80). En tu turno: preguntar, `propose` (arrastrar personaje al "?" del rival → `awaiting = 'verdict'` → el rival hace `verdict`; queda en `confirmed`/`rejected` del dueño del grupo y pasa el turno) o `guessPhrase` (→ `phraseVerdict` → el rival hace `judgePhrase`; correcta gana la ronda, si no pasa el turno). Sin vidas.
 - **Regalos** (`gift`, en `playing`, sea o no tu turno, no pasa el turno): arrastrar un personaje a tu propio recuadro. En grupo social lo suma a tu `confirmed`. En adivinar personaje lo suma a tu `discarded` ("no es mi personaje"; el propio da `ES_TU_PERSONAJE`). El rival lo ve marcado en su galería.
 - Grupo social, "Parcialmente": `verdict(valid: 'partial')` guarda el personaje en `partial` del dueño del grupo (tabla lateral "Parcialmente", ≈ ámbar en la galería del que propuso); `judgePhrase(correct: 'partial')` no gana, solo pasa el turno. En ambos casos pasa el turno.
 - Grupo social: un personaje rechazado se tacha **solo en la galería de quien lo propuso** (no se muestra en las tablas laterales).
+- **¿Quién soy?** (`whoami`): se juega al revés. Cada uno ve el personaje del rival y no el propio (los dos nunca coinciden: `pickDistinct`). No hay `ask`/`answer`/`skip`/`gift` (dan `MODO_INCORRECTO`): se discute con `say` (chat libre, ≤ 200, sin turno). En tu turno, `whoGuess` ("¿Soy...?", suma un intento, `awaiting = 'whoVerdict'`) y el rival hace `whoAnswer(yes)`. NO: sigue tu turno. SÍ: queda en tu `guessedAs` y le toca al otro. Termina cuando adivinaron los dos o cuando al segundo ya no le alcanza para empatar; gana quien tenga menos `attempts` (empate: `winner = null` y nadie suma). La respuesta es del rival (no la valida el server). Los tachados de este modo no se mandan al rival.
 - **Cambio en plena partida** (`setup`/`playing`/`roundOver`): `proposeChange` guarda `room.change`; el rival `answerChange(yes)`. Aceptar arranca ronda nueva con la nueva config y conserva el marcador; `yes:false` rechaza (o cancela si lo manda quien propuso).
 - Pregunta ≤ 200 caracteres; respuestas `Sí` | `No` | `Parcialmente` | `No sé`; nombre ≤ 20. Responder pasa el turno. `skip` (Ceder turno) solo antes de preguntar.
 - La ronda siguiente la empieza el perdedor (`nextStarter`). Revancha: si alguno vota "no" → `ended`.
-- `viewFor` nunca expone el personaje ni la frase del rival hasta `roundOver`/`ended`. Mantener esa garantía en cualquier cambio.
+- `viewFor` nunca expone el personaje ni la frase del rival hasta `roundOver`/`ended`. Mantener esa garantía en cualquier cambio. En ¿Quién soy? es al revés: expone el del rival y oculta el propio (`myCharacter`) hasta que lo adivinás o termina la ronda.
 - Errores como códigos en mayúsculas (`NO_ES_TU_TURNO`, `SALA_LLENA`, etc.) lanzados con `fail()`.
 
 ### Estilo visual
